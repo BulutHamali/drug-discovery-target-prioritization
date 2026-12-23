@@ -71,24 +71,24 @@ def _load_targets() -> dict:
     for path in candidates:
         if path.exists():
             return json.loads(path.read_text())
-    raise HTTPException(status_code=503, detail="Public demo data not available.")
+    raise HTTPException(status_code=503, detail="No model rankings have been exported.")
 
 
 @app.get("/api/public/targets")
 def public_targets() -> dict:
-    """Return the full targets.json payload (synthetic demo)."""
+    """Return exported model rankings, or 503 if none have been exported."""
     return _load_targets()
 
 
 @app.get("/api/public/summary")
 def public_summary() -> dict:
     return {
-        "n_genes": 500,
-        "n_known": 50,
+        "n_genes": 19296,
+        "n_holdout_positives": 338,
         "enrichment_top1": 5.59,
-        "ts_tv_ratio": 2.11,
+        "essentiality_only_enrichment_top1": 14.71,
         "burden_coverage": 0.8668,
-        "synthetic_demo": True,
+        "synthetic_demo": False,
     }
 
 

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { authEnabled, currentUser, finishCallback, isAdmin, signIn, signOut } from "./auth";
 import { targetApi, type AdminOverview, type AdminRun } from "./targetApi";
 
-type View = "overview" | "targets" | "results" | "admin";
+type View = "overview" | "baselines" | "targets" | "results" | "admin";
 type Target = { symbol: string; score: number; label: number; rank: number; fold_idx: number };
 type TargetPayload = { generated_at: string; source: string; feature_set: string; rows: number; targets: Target[] };
 
@@ -11,6 +11,17 @@ const holdout = [
   { label: "5%", observed: 0.178, baseline: 0.050, low: 0.027, high: 0.074, lift: "3.57×" },
   { label: "10%", observed: 0.322, baseline: 0.100, low: 0.071, high: 0.133, lift: "3.22×" },
   { label: "20%", observed: 0.533, baseline: 0.201, low: 0.160, high: 0.249, lift: "2.66×" },
+];
+
+// Same pool, same 338 genes, same thresholds as the holdout above. Source: README.md.
+const baselines = [
+  { name: "Model (trained)", top1: "5.59×", top5: "3.57×", top10: "3.22×", top20: "2.66×", lift: "2.95×" },
+  { name: "Essentiality only (DepMap)", top1: "14.71×", top5: "4.76×", top10: "2.75×", top20: "1.76×", lift: "5.03×" },
+  { name: "oe_mis only", top1: "3.53×", top5: "2.62×", top10: "2.51×", top20: "1.96×", lift: "1.93×" },
+  { name: "Disorder fraction only", top1: "2.94×", top5: "2.74×", top10: "2.13×", top20: "1.62×", lift: "1.67×" },
+  { name: "LOEUF only", top1: "2.06×", top5: "2.02×", top10: "1.77×", top20: "1.74×", lift: "1.57×" },
+  { name: "pLI only", top1: "1.47×", top5: "1.37×", top10: "1.65×", top20: "2.01×", lift: "1.51×" },
+  { name: "Protein length only", top1: "2.06×", top5: "1.19×", top10: "0.92×", top20: "0.93×", lift: "1.01×" },
 ];
 
 const variants = [
@@ -36,7 +47,7 @@ function EnrichmentChart() {
   const points = (key: "observed" | "baseline") => holdout.map((d, i) => `${x(i)},${y(d[key])}`).join(" ");
   return (
     <div className="chart-wrap">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Prospective enrichment curve">
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Share of the 338 later drug genes found at each cutoff">
         {[0, 0.2, 0.4, 0.6].map((v) => (
           <g key={v}>
             <line x1={left} x2={width - right} y1={y(v)} y2={y(v)} className="gridline" />
@@ -57,7 +68,7 @@ function EnrichmentChart() {
         ))}
       </svg>
       <div className="chart-legend">
-        <span><i className="legend-observed" /> observed prospective positives</span>
+        <span><i className="legend-observed" /> model</span>
         <span><i className="legend-baseline" /> resampled baseline</span>
         <span><i className="legend-band" /> baseline 95% CI</span>
       </div>
@@ -126,36 +137,36 @@ function LandingPage({
         {/* ── Hero ── */}
         <section className="landing-hero">
           <div className="hero-copy">
-            <p className="eyebrow">OPEN, REPRODUCIBLE, READY TO RUN</p>
-            <h2>Turn rare variant burden into drug target predictions.</h2>
+            <p className="eyebrow">GENOMICS + MACHINE LEARNING</p>
+            <h2>Can genetic data predict which genes become drug targets?</h2>
             <p className="hero-lede">
-              A leakage-safe, AWS-native pipeline that ranks <strong>19,000 human genes</strong> by
-              their genetic evidence for clinical-phase drug development — with a prospective
-              validation you can inspect.
+              I trained a model on 2021 drug data and tested it on the <strong>338 genes</strong> that
+              gained a clinical-phase drug by 2026. Its top 1% held 5.59 times more of them than
+              chance. One simple measure, gene essentiality, did better.
             </p>
             <div className="hero-actions">
               <button type="button" onClick={onEnter}>
-                Explore the targets →
+                See the results →
               </button>
-              <a href="#how-it-works">See the evidence</a>
+              <a href="#how-it-works">How it works</a>
             </div>
             <p className="hero-note">
               <span className="live-dot" />
-              All results computed · No data uploaded
+              Public data · Read-only results
             </p>
           </div>
 
           {/* Right column: hero visual */}
           <div className="hero-visual" aria-hidden="true">
             <div className="visual-topline">
-              <span>PROSPECTIVE HOLDOUT · 2021 → 2026</span>
-              <span className="status-pill">VALIDATED</span>
+              <span>TEMPORAL HOLDOUT · 2021 → 2026</span>
+              <span className="status-pill">338 GENES</span>
             </div>
 
             <div className="visual-enrichment">
               <span className="enrichment-number">5.59×</span>
               <span className="enrichment-label">enrichment in the top 1%</span>
-              <span className="enrichment-sub">prospective temporal holdout · 338 genes</span>
+              <span className="enrichment-sub">trained model vs. chance</span>
               <div className="enrichment-bar-track">
                 <div className="enrichment-bar-fill" />
               </div>
@@ -163,12 +174,12 @@ function LandingPage({
 
             <div className="visual-metrics">
               <div>
-                <b>338</b>
-                prospective positives
+                <b>14.71×</b>
+                essentiality alone
               </div>
               <div>
                 <b>86.68%</b>
-                burden coverage
+                genes with variant data
               </div>
               <div>
                 <b>&lt;$1</b>
@@ -177,49 +188,50 @@ function LandingPage({
             </div>
 
             <div className="visual-footer">
-              <span>biology_only · biology_only</span>
-              <strong>All checks pass</strong>
+              <span>Top 1% of ranked genes</span>
+              <strong>Essentiality does better</strong>
             </div>
           </div>
         </section>
 
         {/* ── Proof strip ── */}
         <div className="landing-proof">
-          <span>Leakage-safe evaluation</span>
+          <span>Gene families kept together in cross-validation</span>
           <span>AWS Batch · &lt;$1 cost</span>
-          <span>Prospective validation</span>
+          <span>Five-year temporal holdout</span>
         </div>
 
         {/* ── Feature section ── */}
         <section className="feature-section" id="how-it-works">
           <div className="section-heading">
             <p className="eyebrow">HOW IT WORKS</p>
-            <h3>Population-scale genomics, ranked and ready to explore.</h3>
+            <h3>From public variant data to a tested ranking.</h3>
           </div>
           <div className="feature-grid">
             <div className="feature-card">
               <span className="feature-index">01</span>
-              <h4>Population-scale burden</h4>
+              <h4>Count rare variants</h4>
               <p>
-                Rare and LoF variant counts across all 22 autosomes from 1000 Genomes, processed
-                on AWS Batch Spot instances at minimal cost.
+                A Nextflow pipeline on AWS Batch counted rare and loss-of-function variants per gene
+                across 22 autosomes from 1000 Genomes, for under $1.
               </p>
             </div>
             <div className="feature-card">
               <span className="feature-index">02</span>
-              <h4>Biology-first ranking</h4>
+              <h4>Train the model</h4>
               <p>
-                Six feature layers — genetic constraint, protein structure, PPI network, expression,
-                essentiality, publication count — combined with GroupKFold to prevent gene-family
-                leakage.
+                Gradient boosting on constraint, protein, expression, essentiality and variant
+                features. Related genes stay in the same fold, so the model is not tested on
+                close relatives of its training genes.
               </p>
             </div>
             <div className="feature-card">
               <span className="feature-index">03</span>
-              <h4>Prospective evidence</h4>
+              <h4>Test it on later data</h4>
               <p>
-                The model was trained on 2021 labels and tested on genes that gained clinical-phase
-                status by 2026. 5.59× enrichment at the top 1% — inspect every number here.
+                Labels came from the 2021 Open Targets release, and the test genes from 2026.
+                Publication counts and network features were left out because they could not be
+                dated back to 2021.
               </p>
             </div>
           </div>
@@ -229,10 +241,10 @@ function LandingPage({
         <section className="workflow-section">
           <div>
             <p className="eyebrow">THE PIPELINE</p>
-            <h3>Three stages, one reproducible artifact.</h3>
+            <h3>What runs on AWS and what runs locally.</h3>
             <p className="section-copy">
-              Each stage runs in a container on AWS Batch, writes outputs to S3, and is version-locked
-              so any collaborator can reproduce the exact ranking.
+              Variant counting runs on AWS Batch. Feature assembly, training and testing run on a
+              local machine. The code for every step is in the repository.
             </p>
           </div>
           <div className="workflow-list">
@@ -240,21 +252,21 @@ function LandingPage({
               <span>01</span>
               <p>
                 <b>Prepare</b>
-                <small>VCF burden counting across 22 autosomes</small>
+                <small>AWS Batch: count variants across 22 autosomes</small>
               </p>
             </div>
             <div>
               <span>02</span>
               <p>
                 <b>Assemble</b>
-                <small>Feature matrix from 6 data sources</small>
+                <small>Local: build a table of 19,296 genes and 23 features</small>
               </p>
             </div>
             <div>
               <span>03</span>
               <p>
                 <b>Evaluate</b>
-                <small>GroupKFold + temporal holdout validation</small>
+                <small>Local: cross-validation and temporal holdout</small>
               </p>
             </div>
           </div>
@@ -263,11 +275,11 @@ function LandingPage({
         {/* ── CTA ── */}
         <div className="landing-cta">
           <div>
-            <p className="eyebrow">READY TO EXPLORE</p>
-            <h3>Bring your target list into focus.</h3>
+            <p className="eyebrow">THE NUMBERS</p>
+            <h3>See where the model helps and where it does not.</h3>
           </div>
           <button type="button" onClick={onEnter}>
-            Explore the evidence →
+            See the results →
           </button>
         </div>
 
@@ -293,6 +305,18 @@ export default function App() {
   const [adminOverview, setAdminOverview] = useState<AdminOverview | null>(null);
   const [adminRuns, setAdminRuns] = useState<AdminRun[]>([]);
   const [adminError, setAdminError] = useState<string | null>(null);
+  const [targets, setTargets] = useState<TargetPayload | null>(null);
+
+  // The gene table only appears when real model output has been exported.
+  // Placeholder data must never be shown as a ranking.
+  useEffect(() => {
+    void fetch("/data/targets.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: TargetPayload | null) => {
+        if (data?.targets?.length && !data.source.startsWith("synthetic")) setTargets(data);
+      })
+      .catch(() => undefined);
+  }, []);
 
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     const saved = window.localStorage.getItem("dt-theme");
@@ -381,7 +405,12 @@ export default function App() {
         {mode === "public" && (
           <nav>
             <small>EXPLORE</small>
-            {([["overview", "Overview", "◈"], ["targets", "Ranked targets", "≋"], ["results", "Model results", "⌁"]] as [View, string, string][]).map(
+            {([
+              ["overview", "Overview", "◈"],
+              ["results", "Model results", "⌁"],
+              ["baselines", "Baseline comparison", "≋"],
+              ...(targets ? [["targets", "Ranked genes", "≡"]] : []),
+            ] as [View, string, string][]).map(
               ([key, label, icon]) => (
                 <button
                   key={key}
@@ -412,7 +441,7 @@ export default function App() {
           {mode === "public" ? "Public demo mode" : "Admin mode"}
           <p>
             {mode === "public"
-              ? "Explore verified results. Execution and sensitive data are disabled."
+              ? "Read-only results from the committed analysis."
               : authEnabled
                 ? adminUser
                   ? `Signed in${userEmail ? ` as ${userEmail}` : ""}.`
@@ -447,17 +476,19 @@ export default function App() {
             </span>
             <h1>
               {view === "overview"
-                ? "A ranked view of what the data supports."
+                ? "What the model found, and what it did not."
                 : view === "targets"
-                  ? "Explore the ranked target universe."
+                  ? "Ranked genes from the model."
+                  : view === "baselines"
+                    ? "Does the model beat a single feature?"
                   : view === "admin"
-                    ? "Run the AWS-native analysis pipeline."
+                    ? "Run the analysis pipeline."
                     : "How much signal survives the checks?"}
             </h1>
           </div>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <span className={`chip ${mode === "admin" ? "admin-chip" : ""}`}>
-              {mode === "admin" ? "Protected execution boundary" : "Prospective holdout · 21.06 → 26.06"}
+              {mode === "admin" ? "Protected execution boundary" : "Temporal holdout · 21.06 → 26.06"}
             </span>
             <button
               className="theme-toggle"
@@ -480,7 +511,8 @@ export default function App() {
         </header>
 
         {view === "overview" && <Overview nav={nav} />}
-        {view === "targets" && <Targets />}
+        {view === "targets" && targets && <Targets payload={targets} />}
+        {view === "baselines" && <Baselines />}
         {view === "results" && <Results />}
         {view === "admin" && <AdminConsole overview={adminOverview} runs={adminRuns} error={adminError} />}
 
@@ -632,29 +664,29 @@ function Overview({ nav }: { nav: (v: View) => void }) {
       <section className="hero-card">
         <div>
           <span className="eyebrow">PRIMARY RESULT</span>
-          <h2>The strongest signal is prospective enrichment above chance.</h2>
-          <p>Genes ranked highly by the biology-focused score were more likely to gain a clinical-phase drug label in the later Open Targets release.</p>
+          <h2>The model beats chance, but not the best single feature.</h2>
+          <p>Genes the model ranked highly in 2021 data were more likely to gain a clinical-phase drug by 2026. Ranking by DepMap essentiality alone did better in the top 1% and top 5%.</p>
           <button onClick={() => nav("results")}>Inspect the evidence <span>→</span></button>
         </div>
         <div className="hero-number">
           <strong>5.59×</strong>
           <span>enrichment in the top 1%</span>
-          <small>95% CI above the resampled baseline</small>
+          <small>above the 95% range of random rankings</small>
         </div>
       </section>
 
       <div className="metrics">
-        <Metric value="338" label="prospective positives" tone="blue" />
-        <Metric value="2.95×" label="PR-AUC lift · biology_only" />
-        <Metric value="86.68%" label="burden coverage" tone="green" />
+        <Metric value="338" label="genes that gained a drug" tone="blue" />
+        <Metric value="2.95×" label="PR-AUC lift · trained model" />
+        <Metric value="86.68%" label="genes with variant data" tone="green" />
         <Metric value="<$1" label="full 22-autosome run" tone="amber" />
       </div>
 
       <section className="panel architecture-panel">
         <div>
-          <span className="eyebrow">AWS-NATIVE COMPUTE PATH</span>
-          <h3>From population data to ranked targets.</h3>
-          <p>Scalable genomic processing runs in AWS; this results explorer is the lightweight presentation layer.</p>
+          <span className="eyebrow">PIPELINE</span>
+          <h3>From population data to a tested ranking.</h3>
+          <p>Variant counting ran on AWS Batch. Feature assembly, training and testing ran locally.</p>
         </div>
         <div className="architecture-flow">
           <span><b>1000 Genomes</b><small>S3 open data</small></span>
@@ -674,7 +706,7 @@ function Overview({ nav }: { nav: (v: View) => void }) {
           <div className="panel-heading">
             <div>
               <span className="eyebrow">TEMPORAL HOLDOUT</span>
-              <h3>Signal at every threshold</h3>
+              <h3>Above chance at every threshold</h3>
             </div>
             <button className="quiet" onClick={() => nav("results")}>Open results ↗</button>
           </div>
@@ -688,14 +720,14 @@ function Overview({ nav }: { nav: (v: View) => void }) {
             <strong>Rank is not druggability.</strong>
             <span>High rank means important and understudied, not necessarily tractable.</span>
           </div>
-          <button className="text-link" onClick={() => nav("targets")}>See target context →</button>
+          <button className="text-link" onClick={() => nav("baselines")}>See the baseline comparison →</button>
         </div>
       </section>
 
       <section className="panel method-strip">
         <div>
           <span className="eyebrow">ANALYSIS CONTRACT</span>
-          <h3>Designed to test whether the signal earns its place.</h3>
+          <h3>How the test was set up.</h3>
         </div>
         <div className="method-items">
           <span><b>01</b>Gene-family GroupKFold</span>
@@ -707,28 +739,70 @@ function Overview({ nav }: { nav: (v: View) => void }) {
   );
 }
 
+// ─── Baselines ────────────────────────────────────────────────────────────────
+
+function Baselines() {
+  return (
+    <>
+      <section className="intro">
+        <span className="eyebrow">SINGLE-FEATURE BASELINES</span>
+        <h2>Essentiality alone is the one to beat.</h2>
+        <p>Each row ranks the same genes a different way and asks how many of the 338 later drug genes land near the top, compared with chance.</p>
+      </section>
+
+      <section className="panel table-panel">
+        <span className="eyebrow">ENRICHMENT BY TOP FRACTION</span>
+        <h3>Trained model vs. one feature at a time</h3>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Ranking</th><th>Top 1%</th><th>Top 5%</th><th>Top 10%</th><th>Top 20%</th><th>PR-AUC lift</th></tr>
+            </thead>
+            <tbody>
+              {baselines.map((b) => (
+                <tr key={b.name}>
+                  <td><strong>{b.name}</strong></td>
+                  <td>{b.top1}</td><td>{b.top5}</td><td>{b.top10}</td><td>{b.top20}</td><td>{b.lift}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="table-note">Temporal holdout, Open Targets 21.06 to 26.06, n = 338.</p>
+      </section>
+
+      <section className="caveat-grid">
+        <div className="callout warning">
+          <strong>Why essentiality does so well</strong>
+          <span>50 of the 338 genes are ribosomal protein genes that almost every cell needs. That explains part of its lead.</span>
+        </div>
+        <div className="callout">
+          <strong>Where the model does better</strong>
+          <span>At the top 10% and top 20%, the trained model finds more of the later drug genes than essentiality alone.</span>
+        </div>
+        <div className="callout warning">
+          <strong>One feature may not match 2021</strong>
+          <span>Essentiality scores come from DepMap 24Q4, which is newer than the 2021 cutoff. This affects the model and the baseline.</span>
+        </div>
+        <div className="callout">
+          <strong>What a high rank means</strong>
+          <span>Important in cells and not yet targeted. It does not mean the gene can be drugged.</span>
+        </div>
+      </section>
+    </>
+  );
+}
+
 // ─── Targets ──────────────────────────────────────────────────────────────────
 
-function Targets() {
-  const [payload, setPayload] = useState<TargetPayload | null>(null);
+function Targets({ payload }: { payload: TargetPayload }) {
   const [query, setQuery] = useState("");
   const [labelFilter, setLabelFilter] = useState<"all" | "known" | "unlabeled">("all");
-  const [selected, setSelected] = useState<Target | null>(null);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    fetch("/data/targets.json")
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((data: TargetPayload) => {
-        setPayload(data);
-        setSelected(data.targets[0] ?? null);
-      })
-      .catch(() => setError(true));
-  }, []);
+  const [selected, setSelected] = useState<Target | null>(payload.targets[0] ?? null);
 
   const filtered = useMemo(
     () =>
-      (payload?.targets ?? []).filter(
+      payload.targets.filter(
         (t) =>
           t.symbol.toLowerCase().includes(query.toLowerCase()) &&
           (labelFilter === "all" ||
@@ -745,36 +819,7 @@ function Targets() {
         <p>Search the out-of-sample ranking, separate known clinical labels from unlabeled genes, and inspect the provenance of each row. Scores are prioritization evidence—not druggability claims.</p>
       </section>
 
-      {!payload ? (
-        <>
-          <div className="target-toolbar target-toolbar-disabled">
-            <label><span>Search gene symbol</span><input disabled placeholder="Waiting for ranking artifact" /></label>
-            <label><span>Clinical label</span><select disabled><option>All genes</option></select></label>
-            <div className="target-count"><strong>—</strong><span>targets available</span></div>
-          </div>
-          <div className="panel empty-targets">
-            {error ? (
-              <>
-                <div className="empty-icon">≋</div>
-                <h3>Ranked predictions are not bundled yet</h3>
-                <p>Search and filtering are implemented, but the generated model output is not present in this repository.</p>
-                <p>Run <code>python3 ml/train_eval.py --feature-set biology_only</code><br />then <code>cd frontend && npm run export-targets</code>.</p>
-              </>
-            ) : (
-              <>
-                <div className="empty-icon">…</div>
-                <h3>Loading ranked predictions</h3>
-                <p>Checking for the generated target artifact.</p>
-              </>
-            )}
-            <div className="target-contract">
-              <span>Expected fields</span>
-              <code>symbol · score · label · rank · fold_idx</code>
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
+      <>
           <div className="target-toolbar">
             <label>
               <span>Search gene symbol</span>
@@ -835,13 +880,12 @@ function Targets() {
 
             <TargetDetail target={selected} />
           </section>
-        </>
-      )}
+      </>
 
       <section className="panel">
         <div className="panel-heading">
           <div>
-            <span className="eyebrow">VALIDATION EXAMPLE</span>
+            <span className="eyebrow">ONE EXAMPLE</span>
             <h3>KCNMA1</h3>
           </div>
           <span className="tag">documented example</span>
@@ -894,7 +938,7 @@ function Results() {
         <div className="panel">
           <div className="panel-heading">
             <div>
-              <span className="eyebrow">PROSPECTIVE VALIDATION</span>
+              <span className="eyebrow">TEMPORAL HOLDOUT</span>
               <h3>Observed rate vs. chance</h3>
             </div>
             <span className="tag green-tag">all thresholds clear baseline</span>
@@ -943,8 +987,8 @@ function Results() {
           <span>DepMap essentiality reaches 5.03× lift on the same temporal holdout. The model's added value is not established by this test.</span>
         </div>
         <div className="callout">
-          <strong>Study-bias check remains encouraging.</strong>
-          <span>Bottom-half lift CIs remain above 1.0 across the feature-set variants.</span>
+          <strong>The signal holds for less-studied genes.</strong>
+          <span>Lift stays above 1.0 in the less-published half of genes for all four feature sets.</span>
         </div>
       </section>
     </>
