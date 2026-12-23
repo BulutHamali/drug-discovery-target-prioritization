@@ -17,8 +17,8 @@ test.describe("Landing page", () => {
     await expect(page.locator(".enrichment-number").first()).toBeVisible();
   });
 
-  test("Explore the targets button enters workspace", async ({ page }) => {
-    await page.getByRole("button", { name: /Explore the targets/i }).click();
+  test("See the results button enters workspace", async ({ page }) => {
+    await page.getByRole("button", { name: /See the results/i }).first().click();
     await expect(page.locator(".sidebar").first()).toBeVisible();
     await expect(page.locator(".brand small").first()).toBeVisible();
   });
@@ -40,7 +40,7 @@ test.describe("Landing page", () => {
 test.describe("Workspace", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: /Explore the targets/i }).click();
+    await page.getByRole("button", { name: /See the results/i }).first().click();
   });
 
   test("shows sidebar with Target Prioritization brand", async ({ page }) => {
@@ -55,6 +55,32 @@ test.describe("Workspace", () => {
   test("Home button returns to landing page", async ({ page }) => {
     await page.getByTitle("Back to landing").click();
     await expect(page.getByRole("heading", { name: /Drug Target Prioritization/i })).toBeVisible();
+  });
+
+  test("never shows placeholder rankings", async ({ page }) => {
+    await expect(page.getByRole("navigation").getByRole("button", { name: /Baseline comparison/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Ranked genes/i })).toHaveCount(0);
+  });
+
+  test("ignores a synthetic targets file and accepts real output", async ({ page }) => {
+    const targets = [{ symbol: "TESTGENE", score: 0.9, label: 0, rank: 1, fold_idx: 0 }];
+    let source = "synthetic-demo-v1";
+    await page.route("**/data/targets.json", (route) =>
+      route.fulfill({ json: { generated_at: "2026-01-01", source, feature_set: "biology_only", rows: 1, targets } }));
+    await page.goto("/");
+    await page.getByRole("button", { name: /See the results/i }).first().click();
+    await expect(page.getByRole("button", { name: /Ranked genes/i })).toHaveCount(0);
+    source = "ml/cache/oos_predictions.parquet";
+    await page.goto("/");
+    await page.getByRole("button", { name: /See the results/i }).first().click();
+    await page.getByRole("button", { name: /Ranked genes/i }).click();
+    await expect(page.locator(".target-table")).toContainText("TESTGENE");
+  });
+
+  test("shows that essentiality alone beats the model at the top 1%", async ({ page }) => {
+    await page.getByRole("navigation").getByRole("button", { name: /Baseline comparison/i }).click();
+    await expect(page.locator("table")).toContainText("14.71×");
+    await expect(page.locator("table")).toContainText("5.59×");
   });
 
   test("no AWS credentials in DOM", async ({ page }) => {

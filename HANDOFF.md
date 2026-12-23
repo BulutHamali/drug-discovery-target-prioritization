@@ -7,18 +7,18 @@
 A new `showLanding` boolean state controls whether the app shows the landing page or the sidebar workspace. The landing page matches scRNA Reproducell quality:
 
 - Hero with "5.59×" enrichment visual card (right column) and copy (left column)
-- "Explore the targets →" CTA button enters the workspace
+- "See the results →" CTA button enters the workspace
 - Feature section (id="how-it-works") with 3 cards
 - Workflow section (3 pipeline steps)
 - CTA section at the bottom
 - Theme toggle (dark/light, stored in `localStorage["dt-theme"]`)
 - "← Home" button in workspace topbar returns to landing
 
-### Synthetic targets data
+### Ranked gene table
 
-- `frontend/public/data/targets.json` — 500 genes (50 known drug targets at ranks 1-50, 276 realistic unlabeled genes, 174 synthetic GENE_XXXXX names)
-- `frontend/scripts/generate_synthetic_targets.py` — reproducible generator (seed=42)
-- `backend/data/public_demo/targets.json` — same data, served by the backend
+The site no longer ships placeholder rankings. The "Ranked genes" view appears only when
+`frontend/public/data/targets.json` holds real model output from `npm run export-targets`.
+Files whose `source` starts with `synthetic` are ignored.
 
 ### CSS refactor (`frontend/src/styles.css`)
 
@@ -71,7 +71,7 @@ export const publicApi = {
 
 ### Real ML outputs
 
-The `frontend/public/data/targets.json` is synthetic. To replace it:
+To publish real rankings:
 
 ```bash
 # Run the full ML pipeline
